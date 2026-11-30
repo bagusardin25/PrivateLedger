@@ -1,8 +1,8 @@
 // Export: files are built and saved entirely in the browser. No AI, no network.
 
-import type { Transaction } from './db';
-import { fractionDigits } from '../util/currency';
-import { getLedgerCurrency } from '../util/ledgerCurrency';
+import type { Transaction } from './db.ts';
+import { fractionDigits } from '../util/currency.ts';
+import { getLedgerCurrency } from '../util/ledgerCurrency.ts';
 
 const SOURCE_TEXT: Record<Transaction['source'], string> = {
   pending: 'Not sorted',
@@ -13,9 +13,17 @@ const SOURCE_TEXT: Record<Transaction['source'], string> = {
   you: 'You',
 };
 
-function cell(value: string | number): string {
-  const text = String(value);
+/** Characters that spreadsheets interpret as formulas when they start a text cell. */
+const FORMULA_START = /^[\t\r ]*[=+\-@]|^[\t\r]/;
+
+function csvQuote(text: string): string {
   return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+}
+
+/** Neutralizes formula prefixes on text cells so bank descriptions cannot execute formulas in Excel or Sheets. */
+function textCell(value: string): string {
+  const safe = FORMULA_START.test(value) ? `'${value}` : value;
+  return csvQuote(safe);
 }
 
 /** Amounts are plain numbers (dot decimal, no grouping) so spreadsheets read them; the Currency column says what they are. */
@@ -24,17 +32,15 @@ export function businessCsv(rows: Transaction[], currency: string = getLedgerCur
   const header = ['Date', 'Merchant', 'Bank description', 'Category', 'Kind', 'Amount', 'Currency', 'Sorted by'];
   const lines = rows.map((t) =>
     [
-      t.date,
-      t.cleanMerchant,
-      t.rawDescription,
-      t.category ?? 'Other',
-      t.amount < 0 ? 'Expense' : 'Income',
-      t.amount.toFixed(digits),
-      currency,
-      SOURCE_TEXT[t.source],
-    ]
-      .map(cell)
-      .join(','),
+      textCell(t.date),
+      textCell(t.cleanMerchant),
+      textCell(t.rawDescription),
+      textCell(t.category ?? 'Other'),
+      textCell(t.amount < 0 ? 'Expense' : 'Income'),
+      csvQuote(t.amount.toFixed(digits)),
+      textCell(currency),
+      textCell(SOURCE_TEXT[t.source]),
+    ].join(','),
   );
   return [header.join(','), ...lines].join('\r\n') + '\r\n';
 }

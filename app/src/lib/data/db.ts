@@ -2,9 +2,9 @@
 // Nothing in these tables is ever synced to a server.
 
 import Dexie, { type EntityTable } from 'dexie';
-import type { LabelSource } from '../core/prepare';
-import type { Category, TxType } from '../core/taxonomy';
-import { resetLedgerCurrency } from '../util/ledgerCurrency';
+import type { LabelSource } from '../core/prepare.ts';
+import type { Category, TxType } from '../core/taxonomy.ts';
+import { resetLedgerCurrency } from '../util/ledgerCurrency.ts';
 
 export interface Transaction {
   id: string;

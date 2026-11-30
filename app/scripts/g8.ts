@@ -6,6 +6,9 @@
 //
 // Run: npm run test:g8
 
+import { readFileSync } from 'node:fs';
+import Papa from 'papaparse';
+import { guessMapping, toRawRows } from '../src/lib/core/csv.ts';
 import { DEMO_ROWS } from '../src/lib/core/demoData.ts';
 import { prepareRows } from '../src/lib/core/prepare.ts';
 
@@ -40,5 +43,35 @@ console.log(`INFO  ${rows.length} rows: ${byRule} labeled by rules, ${rows.lengt
 console.log(`INFO  unique merchants sent to the on-device model: ${modelMerchants.length} (rows: ${rows.length - byRule})`);
 const merged = modelMerchants.filter((m) => m.rowCount > 1);
 if (merged.length) console.log(`INFO  merchants that merged several rows: ${merged.map((m) => `${m.key} ×${m.rowCount}`).join(', ')}`);
+
+// Local rules also apply cleanly to Indonesian (IDR) and European (EUR) statements.
+function loadSample(name: string) {
+  const text = readFileSync(new URL(`../../samples/${name}`, import.meta.url), 'utf8');
+  const parsed = Papa.parse<Record<string, string>>(text, { header: true, skipEmptyLines: 'greedy', transformHeader: (h) => h.trim() });
+  const csv = { headers: (parsed.meta.fields ?? []).filter(Boolean), rows: parsed.data };
+  return prepareRows(toRawRows(csv, guessMapping(csv.headers, csv.rows)).rows, new Map());
+}
+
+const idr = loadSample('statement-rupiah.csv');
+const idrExpectedReview = ['GRAB*FOOD', 'GOJEK', 'TOKOPEDIA', 'BIZNET', 'GRAB*CAR', 'KOPI KENANGAN', 'TELKOMSEL', 'TARIKAN ATM', 'BIAYA ADM'];
+for (const marker of idrExpectedReview) {
+  const row = idr.rows.find((r) => r.description.toUpperCase().includes(marker));
+  check(Boolean(row && row.source === 'rule' && row.needsReview), `IDR rule catches ${marker} for review`);
+}
+check(
+  idr.rows.find((r) => r.description.includes('GRAB*FOOD'))?.category === 'Meals',
+  'IDR Grab Food categorized as Meals (not rideshare Travel)',
+);
+check(
+  idr.rows.find((r) => r.description.includes('GRAB*CAR'))?.category === 'Travel',
+  'IDR Grab Car categorized as Travel',
+);
+
+const eur = loadSample('statement-euro.csv');
+const eurExpectedReview = ['DB VERTRIEB', 'AMAZON EU', 'BVG TICKET', 'TELEKOM DEUTSCHLAND', 'CAFE AM KANAL', 'MEDIAMARKT', 'KONTOFUEHRUNGSGEBUEHR'];
+for (const marker of eurExpectedReview) {
+  const row = eur.rows.find((r) => r.description.toUpperCase().includes(marker));
+  check(Boolean(row && row.source === 'rule' && row.needsReview), `EUR rule catches ${marker} for review`);
+}
 
 process.exitCode = failures ? 1 : 0;

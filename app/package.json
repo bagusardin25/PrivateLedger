@@ -15,10 +15,11 @@
     "lint": "eslint .",
     "preview": "vite preview --port 5174 --strictPort",
     "preview:hosting": "node scripts/serve-hosting.mjs",
-    "test": "npm run test:csv && npm run test:g8 && npm run test:g9",
+    "test": "npm run test:csv && npm run test:g8 && npm run test:g9 && npm run test:privacy",
     "test:csv": "node --experimental-strip-types scripts/csv.test.ts",
     "test:g8": "node --experimental-strip-types scripts/g8.ts",
-    "test:g9": "node --experimental-strip-types scripts/g9.ts"
+    "test:g9": "node --experimental-strip-types scripts/g9.ts",
+    "test:privacy": "node --experimental-strip-types scripts/privacy.test.ts"
   },
   "dependencies": {
     "@fontsource-variable/jetbrains-mono": "^5.3.0",

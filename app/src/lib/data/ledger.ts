@@ -3,7 +3,7 @@
 // shown in the Data Boundary panel are always computed from these entries,
 // never hard-coded.
 
-import { db, type LedgerEntry } from './db';
+import { db, type LedgerEntry } from './db.ts';
 
 /** Feature names as they appear in the Privacy Ledger and the Data Boundary panel. */
 export const FEATURE = {

@@ -3,8 +3,8 @@
 // name, description, date of a single transaction, or account detail leaves.
 
 import { Schema, type FunctionDeclaration } from 'firebase/ai';
-import { db, type Transaction } from '../data/db';
-import { getLedgerCurrency } from '../util/ledgerCurrency';
+import { db, type Transaction } from '../data/db.ts';
+import { getLedgerCurrency } from '../util/ledgerCurrency.ts';
 
 type Kind = 'business' | 'personal' | 'all';
 

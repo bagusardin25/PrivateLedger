@@ -17,8 +17,9 @@ import {
 import { useCallback, useEffect, useState } from 'react';
 import { ExplainMerchant } from '../components/ExplainMerchant';
 import { MerchantAvatar } from '../components/MerchantAvatar';
+import { MerchantMemory } from '../components/MerchantMemory';
 import { Badge, Button, Card, Kbd, ProgressBar } from '../components/ui';
-import { navigate, setCategoryByUser, setTypeByUser } from '../lib/state/actions';
+import { navigate, setCategoryByUser, setTypeByUser, undoDecision, type DecisionUndo } from '../lib/state/actions';
 import { db, type Transaction } from '../lib/data/db';
 import { formatMoney, formatShortDate, plural } from '../lib/util/format';
 import { CATEGORIES, type Category } from '../lib/core/taxonomy';
@@ -27,31 +28,50 @@ interface Decision {
   merchant: string;
   type: 'business' | 'personal';
   applied: number;
+  undo: DecisionUndo;
 }
 
 export function ReviewView() {
   const all = useLiveQuery(() => db.transactions.toArray(), []);
   const [skipped, setSkipped] = useState<string[]>([]);
   const [decided, setDecided] = useState(0);
-  const [last, setLast] = useState<Decision>();
+  const [history, setHistory] = useState<Decision[]>([]);
   const [busy, setBusy] = useState(false);
 
   const queue = (all ?? []).filter((t) => t.needsReview).sort((a, b) => a.date.localeCompare(b.date) || a.row - b.row);
   const current = queue.find((t) => !skipped.includes(t.id)) ?? undefined;
   const waiting = (all ?? []).filter((t) => t.source === 'pending').length;
   const sameMerchant = current ? (all ?? []).filter((t) => t.merchantKey === current.merchantKey).length : 0;
+  const last = history.at(-1);
 
   const decide = useCallback(
     async (type: 'business' | 'personal') => {
       if (!current || busy) return;
       setBusy(true);
-      await setTypeByUser(current.id, type);
-      setLast({ merchant: current.cleanMerchant, type, applied: sameMerchant });
-      setDecided((n) => n + 1);
-      setBusy(false);
+      try {
+        const snapshot = await setTypeByUser(current.id, type);
+        if (snapshot) {
+          setHistory((prev) => [...prev, { merchant: current.cleanMerchant, type, applied: sameMerchant, undo: snapshot }]);
+          setDecided((n) => n + 1);
+        }
+      } finally {
+        setBusy(false);
+      }
     },
     [current, busy, sameMerchant],
   );
+
+  const undo = useCallback(async () => {
+    if (!last || busy) return;
+    setBusy(true);
+    try {
+      await undoDecision(last.undo);
+      setHistory((prev) => prev.slice(0, -1));
+      setDecided((n) => Math.max(0, n - 1));
+    } finally {
+      setBusy(false);
+    }
+  }, [last, busy]);
 
   const skip = useCallback(() => {
     if (current) setSkipped((ids) => [...ids, current.id]);
@@ -60,18 +80,26 @@ export function ReviewView() {
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
-      if (event.altKey || event.ctrlKey || event.metaKey) return;
       if (target && /^(INPUT|SELECT|TEXTAREA)$/.test(target.tagName)) return;
       const key = event.key.toLowerCase();
+      if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && key === 'z') {
+        if (last) {
+          event.preventDefault();
+          void undo();
+        }
+        return;
+      }
+      if (event.altKey || event.ctrlKey || event.metaKey) return;
       if (key === 'b') void decide('business');
       else if (key === 'p') void decide('personal');
       else if (key === 's') skip();
+      else if (key === 'z' && last) void undo();
       else return;
       event.preventDefault();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [decide, skip]);
+  }, [decide, skip, undo, last]);
 
   if (all === undefined) {
     return (
@@ -88,7 +116,7 @@ export function ReviewView() {
 
   if (!current) {
     return (
-      <div className="mx-auto max-w-xl">
+      <div className="mx-auto max-w-xl space-y-4">
         <Card className="px-6 py-14 text-center">
           {remaining === 0 ? (
             <div className="flex flex-col items-center">
@@ -115,6 +143,11 @@ export function ReviewView() {
                 <Button className="min-h-10" onClick={() => navigate('transactions')}>
                   Back to transactions
                 </Button>
+                {last && (
+                  <Button variant="ghost" className="min-h-10" onClick={() => void undo()} disabled={busy}>
+                    <Undo2 aria-hidden className="size-4" /> Undo {last.merchant}
+                  </Button>
+                )}
               </div>
             </div>
           ) : (
@@ -132,6 +165,7 @@ export function ReviewView() {
             </div>
           )}
         </Card>
+        <MerchantMemory />
       </div>
     );
   }
@@ -180,19 +214,34 @@ export function ReviewView() {
         <span className="inline-flex items-center gap-1.5">
           <Kbd>S</Kbd> Skip
         </span>
+        {last && (
+          <span className="inline-flex items-center gap-1.5">
+            <Kbd>Z</Kbd> Undo
+          </span>
+        )}
       </div>
 
-      <p aria-live="polite" className="min-h-6 text-center text-xs text-fg-secondary">
+      <div aria-live="polite" className="min-h-7 text-center text-xs text-fg-secondary">
         {last && (
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-device-line bg-device-soft px-3 py-1 font-medium text-device-ink">
+          <span className="inline-flex flex-wrap items-center justify-center gap-2 rounded-full border border-device-line bg-device-soft py-1 pr-1.5 pl-3 font-medium text-device-ink">
             <Check aria-hidden className="size-3.5 shrink-0 text-device-fg" />
             <span>
               <strong className="font-semibold">{last.merchant}</strong> marked {last.type}
               {last.applied > 1 ? ` · used for ${last.applied} transactions` : ''}.
             </span>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void undo()}
+              className="inline-flex items-center gap-1 rounded-full border border-device-line bg-surface px-2.5 py-0.5 text-[11px] font-semibold text-fg transition-colors hover:bg-subtle disabled:opacity-50"
+            >
+              <Undo2 aria-hidden className="size-3" /> Undo
+            </button>
           </span>
         )}
-      </p>
+      </div>
+
+      <MerchantMemory />
     </div>
   );
 }

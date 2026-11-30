@@ -1,4 +1,4 @@
-import { db } from '../data/db';
+import { db, type MerchantRule, type Transaction } from '../data/db';
 import { loadDemoData } from '../data/importer';
 import { resetAdvisor } from '../ai/advisorStore';
 import { resetExplanations } from '../ai/explainer';
@@ -110,33 +110,86 @@ export async function startDemo(): Promise<void> {
   void runOnDeviceLabeling();
 }
 
+export interface DecisionUndo {
+  merchantKey: string;
+  previousRule: MerchantRule | undefined;
+  previousRows: Pick<Transaction, 'id' | 'type' | 'category' | 'source' | 'needsReview' | 'reviewReason' | 'reviewed'>[];
+}
+
 /**
  * One click sets business or personal, clears the review flag, and saves
  * the choice as merchant memory so the same merchant never needs the model again.
+ * Returns a snapshot so Review mode can undo the decision cleanly.
  */
-export async function setTypeByUser(transactionId: string, type: Exclude<TxType, 'unsure'>): Promise<void> {
+export async function setTypeByUser(transactionId: string, type: Exclude<TxType, 'unsure'>): Promise<DecisionUndo | undefined> {
   const tx = await db.transactions.get(transactionId);
-  if (!tx) return;
+  if (!tx) return undefined;
   const category = tx.category ?? 'Other';
+  let snapshot: DecisionUndo | undefined;
   await db.transaction('rw', db.transactions, db.merchantRules, async () => {
-    await db.merchantRules.put({ merchantKey: tx.merchantKey, type, category, updatedAt: Date.now() });
+    const previousRule = await db.merchantRules.get(tx.merchantKey);
     const sameMerchant = await db.transactions.where('merchantKey').equals(tx.merchantKey).toArray();
+    const affected = sameMerchant.filter((t) => t.id === tx.id || t.source !== 'you');
+    snapshot = {
+      merchantKey: tx.merchantKey,
+      previousRule,
+      previousRows: affected.map((t) => ({
+        id: t.id,
+        type: t.type,
+        category: t.category,
+        source: t.source,
+        needsReview: t.needsReview,
+        reviewReason: t.reviewReason,
+        reviewed: t.reviewed,
+      })),
+    };
+    await db.merchantRules.put({ merchantKey: tx.merchantKey, type, category, updatedAt: Date.now() });
     await db.transactions.bulkUpdate(
-      sameMerchant
-        .filter((t) => t.id === tx.id || t.source !== 'you')
-        .map((t) => ({
-          key: t.id,
-          changes: {
-            type,
-            category: t.category ?? category,
-            source: t.id === tx.id ? ('you' as const) : ('memory' as const),
-            needsReview: false,
-            reviewReason: undefined,
-            reviewed: t.id === tx.id ? true : t.reviewed,
-          },
-        })),
+      affected.map((t) => ({
+        key: t.id,
+        changes: {
+          type,
+          category: t.category ?? category,
+          source: t.id === tx.id ? ('you' as const) : ('memory' as const),
+          needsReview: false,
+          reviewReason: undefined,
+          reviewed: t.id === tx.id ? true : t.reviewed,
+        },
+      })),
     );
   });
+  return snapshot;
+}
+
+/** Reverses the exact rows and merchant-memory rule changed by `setTypeByUser`. */
+export async function undoDecision(snapshot: DecisionUndo): Promise<void> {
+  await db.transaction('rw', db.transactions, db.merchantRules, async () => {
+    if (snapshot.previousRule) await db.merchantRules.put(snapshot.previousRule);
+    else await db.merchantRules.delete(snapshot.merchantKey);
+    await db.transactions.bulkUpdate(
+      snapshot.previousRows.map((row) => ({
+        key: row.id,
+        changes: {
+          type: row.type,
+          category: row.category,
+          source: row.source,
+          needsReview: row.needsReview,
+          reviewReason: row.reviewReason,
+          reviewed: row.reviewed,
+        },
+      })),
+    );
+  });
+}
+
+/** Forgets one saved merchant rule for future imports without changing existing transactions. */
+export async function deleteMerchantRule(merchantKey: string): Promise<void> {
+  await db.merchantRules.delete(merchantKey);
+}
+
+/** Forgets every saved merchant rule for future imports without changing existing transactions. */
+export async function clearMerchantRules(): Promise<void> {
+  await db.merchantRules.clear();
 }
 
 /**

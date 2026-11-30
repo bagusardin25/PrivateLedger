@@ -46,12 +46,22 @@ const RULES: Rule[] = [
   },
   {
     id: 'bank-fee',
-    test: has(/\b(MONTHLY SERVICE FEE|MAINTENANCE FEE|OVERDRAFT|NSF FEE|ATM FEE|WIRE FEE|FOREIGN TRANSACTION FEE)\b/),
+    test: has(/\b(MONTHLY SERVICE FEE|MAINTENANCE FEE|OVERDRAFT|NSF FEE|ATM FEE|WIRE FEE|FOREIGN TRANSACTION FEE|BIAYA ADM(IN)?|BIAYA TRANSFER|KONTOFUEHRUNGSGEBUEHR|KONTOFÜHRUNGSGEBÜHR|ENTGELTABRECHNUNG)\b/),
     label: {
       type: 'unsure',
       category: 'Fees & Bank Charges',
       needsReview: true,
       reason: 'Bank fee on a shared account: decide which side pays it',
+    },
+  },
+  {
+    id: 'cash-withdrawal',
+    test: (d, amount) => amount < 0 && /\b(TARIKAN ATM|TARIK TUNAI|ATM WITHDRAWAL|GELDAUTOMAT|BARAUSZAHLUNG)\b/.test(d),
+    label: {
+      type: 'unsure',
+      category: 'Other',
+      needsReview: true,
+      reason: 'Cash withdrawal: could be business petty cash or personal',
     },
   },
 ];
@@ -61,16 +71,18 @@ const RULES: Rule[] = [
  * to the review queue, whatever a model would say.
  */
 const MIXED_USE: { id: string; pattern: RegExp; category: Category; reason: string }[] = [
-  { id: 'marketplace', pattern: /\b(AMAZON|AMZN|EBAY|WALMART|ETSY)\b/, category: 'Shopping & Entertainment', reason: 'Marketplace: could be supplies or personal shopping' },
-  { id: 'airline', pattern: /\b(DELTA AIR|UNITED AIR|AMERICAN AIR|SOUTHWEST|JETBLUE|ALASKA AIR|SPIRIT AIR|FRONTIER AIR)/, category: 'Travel', reason: 'Flight: could be a client trip or a holiday' },
+  { id: 'marketplace', pattern: /\b(AMAZON|AMZN|EBAY|WALMART|ETSY|TOKOPEDIA|SHOPEE|BUKALAPAK|LAZADA|BLIBLI|MEDIAMARKT|ZALANDO)\b/, category: 'Shopping & Entertainment', reason: 'Marketplace: could be supplies or personal shopping' },
+  { id: 'airline', pattern: /\b(DELTA AIR|UNITED AIR|AMERICAN AIR|SOUTHWEST|JETBLUE|ALASKA AIR|SPIRIT AIR|FRONTIER AIR|GARUDA INDONESIA|LION AIR|BATIK AIR|CITILINK|AIRASIA|SINGAPORE AIR|LUFTHANSA|RYANAIR|EASYJET|AIR FRANCE|BRITISH AIRWAYS|KLM)\b/, category: 'Travel', reason: 'Flight: could be a client trip or a holiday' },
   { id: 'lodging', pattern: /\b(AIRBNB|MARRIOTT|HILTON|HYATT|EXPEDIA|BOOKING\.COM)\b/, category: 'Travel', reason: 'Lodging: could be a work trip or personal travel' },
-  { id: 'rideshare', pattern: /\b(UBER|LYFT)\b/, category: 'Travel', reason: 'Ride: could be a client meeting or personal' },
-  { id: 'coffee', pattern: /\b(STARBUCKS|DUNKIN|PEET'?S|BLUE BOTTLE)\b/, category: 'Meals', reason: 'Coffee shop: could be a client meeting or personal' },
-  { id: 'fuel', pattern: /\b(SHELL|CHEVRON|EXXON|MOBIL|ARCO|SUNOCO|TEXACO|BP)\b/, category: 'Travel', reason: 'Fuel: business share depends on how the car was used' },
+  { id: 'food-delivery', pattern: /\b(GRAB\*?FOOD|GOFOOD|GO-FOOD|SHOPEEFOOD|UBER ?EATS|DOORDASH|LIEFERANDO|DELIVEROO)\b/, category: 'Meals', reason: 'Food delivery: could be a working meal or personal' },
+  { id: 'rideshare', pattern: /\b(UBER|LYFT|GRAB|GOJEK|GORIDE|GOCAR|BOLT|FREE ?NOW)\b/, category: 'Travel', reason: 'Ride: could be a client meeting or personal' },
+  { id: 'transit-rail', pattern: /\b(DB VERTRIEB|DEUTSCHE BAHN|BVG TICKET|SNCF|EUROSTAR|AMTRAK|KAI ACCESS)\b/, category: 'Travel', reason: 'Rail or transit: could be a work trip or personal travel' },
+  { id: 'coffee', pattern: /\b(STARBUCKS|DUNKIN|PEET'?S|BLUE BOTTLE|KOPI KENANGAN|FORE COFFEE|JANJI JIWA|COSTA COFFEE|PRET A MANGER|CAFE)\b/, category: 'Meals', reason: 'Coffee shop: could be a client meeting or personal' },
+  { id: 'fuel', pattern: /\b(SHELL|CHEVRON|EXXON|MOBIL|ARCO|SUNOCO|TEXACO|BP|PERTAMINA|SPBU|ARAL|TOTALENERGIES|ESSO)\b/, category: 'Travel', reason: 'Fuel: business share depends on how the car was used' },
   { id: 'app-store', pattern: /\b(APPLE\.COM\/BILL|APPLE COM BILL|GOOGLE \*?PLAY|GOOGLE PLAY)\b/, category: 'Software & Subscriptions', reason: 'App store: could be work software or personal apps' },
   { id: 'warehouse-club', pattern: /\b(COSTCO|SAMS CLUB|SAM'S CLUB|BJ'?S WHOLESALE)\b/, category: 'Groceries', reason: 'Warehouse club: could be office supplies or groceries' },
-  { id: 'phone-internet', pattern: /\b(VERIZON|AT&T|T-MOBILE|TMOBILE|COMCAST|XFINITY|SPECTRUM)\b/, category: 'Housing & Utilities', reason: 'Phone or internet: often used for both' },
-  { id: 'tax-payment', pattern: /\b(IRS|USATAXPYMT|FRANCHISE TAX|DEPT OF REVENUE)\b/, category: 'Taxes', reason: 'Tax payment: estimated business tax or personal tax?' },
+  { id: 'phone-internet', pattern: /\b(VERIZON|AT&T|T-MOBILE|TMOBILE|COMCAST|XFINITY|SPECTRUM|TELKOMSEL|INDOSAT|XL AXIATA|BIZNET|INDIHOME|FIRST MEDIA|TELEKOM DEUTSCHLAND|VODAFONE)\b/, category: 'Housing & Utilities', reason: 'Phone or internet: often used for both' },
+  { id: 'tax-payment', pattern: /\b(IRS|USATAXPYMT|FRANCHISE TAX|DEPT OF REVENUE|PAJAK|FINANZAMT)\b/, category: 'Taxes', reason: 'Tax payment: estimated business tax or personal tax?' },
 ];
 
 export function applyRules(rawDescription: string, amount: number): RuleLabel | undefined {

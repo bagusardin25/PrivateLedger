@@ -27,13 +27,17 @@ Private Ledger does that one job. Import a CSV, sort every transaction, check th
 
 ## Screenshots
 
-Taken from the 40-row demo statement and a sample rupiah statement. Every merchant line and amount in them is invented. These were captured in a Chrome without Gemini Nano, which is why the header offers to download the AI and the demo rows were sorted by hand in Review.
+Captured on the live app in Chrome with Gemini Nano active, using the invented [`samples/statement-usd.csv`](samples/statement-usd.csv) and [`samples/statement-rupiah.csv`](samples/statement-rupiah.csv) files. Every merchant line and amount is invented.
 
 | | |
 |---|---|
-| ![Import screen with a rupiah statement: the currency IDR is found in the file, numbers are read as 1.234,56, and the preview shows +Rp 7,500,000 and -Rp 85,000](docs/screenshots/import-rupiah.png) **Import in your currency.** The currency and the number format are read from the file; the preview shows rupiah before anything is saved. | ![Review screen: one decision card for Whole Foods, -$86.42, with Business and Personal buttons and keyboard shortcuts B, P, S](docs/screenshots/review.png) **Review.** One card at a time, with keyboard shortcuts. A decision is remembered for that merchant. |
-| ![Transactions screen: business spending $1,716.95, personal spending $3,793.13, every transaction sorted, and a Privacy panel showing 0 transactions sent](docs/screenshots/transactions.png) **Transactions.** Totals, filters, and the Privacy panel. 40 transactions kept on the laptop, 0 sent. | ![Summary screen: a monthly summary written by Cloud AI from category totals only, with the exact totals that were sent shown in the Privacy panel](docs/screenshots/summary.png) **Summary.** Cloud AI writes the monthly summary from category totals only, and the panel shows exactly what was sent. |
-| ![Advisor screen: Cloud AI asked the laptop for months with data and spending by category, then answered; a second question naming Adobe was stopped on the laptop and not sent](docs/screenshots/advisor.png) **Advisor.** Cloud AI asks the laptop for totals. A question that names a merchant from your data is stopped before it is sent. | ![Privacy Ledger screen: 0 transactions sent, 4 Cloud AI requests, 1 message stopped, and a list of every AI task with its inference mode, model, size, and time](docs/screenshots/privacy-ledger.png) **Privacy Ledger.** Every AI task, its inference mode, and the exact text that left the laptop. |
+| ![Import screen with a rupiah statement: IDR found in the file, numbers read as 1.234,56, and preview showing +Rp 7,500,000 and -Rp 85,000](docs/screenshots/import-rupiah.png) **Import in your currency.** The currency and number format are read from the file; the preview shows rupiah and warns before replacing another currency. | ![Transactions screen sorted offline by Laptop AI: 27 sorted by Gemini Nano, 13 by rules, first result in 2.2 s, and Privacy panel showing 0 transactions sent](docs/screenshots/transactions.png) **Transactions (offline).** 27 rows sorted by Gemini Nano on the laptop and 13 by rules, with the network off. First result in 2.2 s, 0 transactions sent. |
+| ![Review screen: decision card for Amazon, -$45.67, flagged as mixed-use marketplace with Business and Personal buttons and keyboard shortcuts B, P, S](docs/screenshots/review.png) **Review.** Mixed-use merchants go to Review by rule. One key per decision, remembered for next time. | ![Summary screen: monthly summary written by Cloud AI from category totals only, with the exact JSON totals shown in the expanded inspector](docs/screenshots/summary.png) **Summary.** Cloud AI writes the monthly summary from category totals only, and the exact JSON payload is visible inline and in the Privacy panel. |
+| ![Advisor screen: Cloud AI asked the laptop for months with data and spending by category, showing the exact JSON totals returned locally](docs/screenshots/advisor.png) **Advisor.** Cloud AI asks the laptop for totals via local functions; each call expands to show the exact numbers sent back. | ![Privacy check screen: a question naming Adobe Creative Cloud stopped on the laptop with the Privacy Line highlighted red and 0 transactions sent](docs/screenshots/privacy-check.png) **Privacy check.** A question naming a merchant from your statement is stopped on the laptop before anything leaves. |
+
+![Privacy Ledger screen: 0 transactions sent, 4 Cloud AI requests, 4 Laptop AI tasks, 1 message stopped, listing Gemini Nano in Chrome and gemini-3.5-flash-lite tasks with modes, sizes, and timings](docs/screenshots/privacy-ledger.png)
+
+**Privacy Ledger.** Every AI task, the inference source the SDK reported (`Gemini Nano in Chrome` and `gemini-3.5-flash-lite`), and the exact text that left the laptop.
 
 <details>
 <summary>Dark mode</summary>
@@ -157,7 +161,7 @@ The app runs without any Firebase project: Laptop AI features work, and cloud fe
 Checks:
 
 ```bash
-npm test           # CSV parsing, currency detection, sorting rules, privacy check rules; no model needed
+npm test           # CSV/currency, sorting rules, privacy guard, ledger/export/local-function invariants; no model needed
 npm run typecheck
 npm run lint       # includes the layer rules for src/lib
 npm run build

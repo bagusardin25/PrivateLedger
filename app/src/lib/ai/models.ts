@@ -25,9 +25,10 @@ import { FUNCTION_DECLARATIONS } from './localFunctions';
 import { TEXT_EN } from './onDevice';
 import { CATEGORIES } from '../core/taxonomy';
 
+import { CLOUD_MODEL, ON_DEVICE_MODEL } from './modelIds.ts';
+
 /** The only "billing not required" model that answered quickly and reliably in our tests (2 to 7 s). */
-export const CLOUD_MODEL = 'gemini-3.5-flash-lite';
-export const ON_DEVICE_MODEL = 'Gemini Nano in Chrome';
+export { CLOUD_MODEL, ON_DEVICE_MODEL };
 
 const systemPrompt = (text: string) => [{ role: 'system' as const, content: [{ type: 'text' as const, value: text }] }];
 

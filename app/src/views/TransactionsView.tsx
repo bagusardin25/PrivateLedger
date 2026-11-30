@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { useState, type KeyboardEvent } from 'react';
 import { MerchantAvatar } from '../components/MerchantAvatar';
+import { MerchantMemory } from '../components/MerchantMemory';
 import { Badge, Button, Card, Kbd, ProgressBar } from '../components/ui';
 import { navigate, resetSessionState, setCategoryByUser, setTypeByUser, startDemo } from '../lib/state/actions';
 import { clearAllData, db, type Transaction } from '../lib/data/db';
@@ -360,6 +361,8 @@ export function TransactionsView() {
           </div>
         )}
       </div>
+
+      <MerchantMemory />
     </div>
   );
 }

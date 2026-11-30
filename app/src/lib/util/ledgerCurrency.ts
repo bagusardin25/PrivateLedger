@@ -3,7 +3,7 @@
 // and fetching rates would mean a network call this app does not make.
 // Only the three-letter code is kept, in localStorage, next to the data it describes.
 
-import { createStore } from './store';
+import { createStore } from './store.ts';
 
 const KEY = 'private-ledger:currency';
 /** Data imported before currencies were tracked was always USD. */

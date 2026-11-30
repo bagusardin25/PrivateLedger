@@ -16,7 +16,7 @@
     { "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml" }
   ],
   "shortcuts": [
-    { "name": "Review", "short_name": "Review", "url": "/#/review", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] },
-    { "name": "Privacy Ledger", "short_name": "Ledger", "url": "/#/ledger", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] }
+    { "name": "Review", "short_name": "Review", "url": "/review", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Privacy Ledger", "short_name": "Ledger", "url": "/ledger", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] }
   ]
 }
