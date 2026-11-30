@@ -11,6 +11,10 @@
 // - v3 widens what counts as an amount to other currencies ("Rp 85.000",
 //   "1.234,56 €", "IDR 54.990") when the app learned to import them. Set C was
 //   written together with v3, so it shows the patterns work, nothing more.
+// - v4 closes a gap found in an audit: "Was the coworking membership on Oct 3
+//   for 350 a business cost?" was sent, because a plain 350 was not an amount.
+//   A number of two or more digits next to a date now counts as an amount, and
+//   "the 3rd" counts as a date. Set D was written together with v4.
 
 /**
  * Words that appear in bank descriptions but do not identify a merchant. They
@@ -51,7 +55,16 @@ const DECIMAL_AMOUNT = new RegExp(
 );
 const BARE_NUMBER = /\b\d{2,}\b/;
 const DATE =
-  /\b\d{4}-\d{2}-\d{2}\b|\b\d{1,2}\/\d{1,2}(?:\/\d{2,4})?\b|\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\.?\s+\d{1,2}\b/i;
+  /\b\d{4}-\d{2}-\d{2}\b|\b\d{1,2}\/\d{1,2}(?:\/\d{2,4})?\b|\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\.?\s+\d{1,2}\b|\b(?:on|the)\s+\d{1,2}(?:st|nd|rd|th)\b/i;
+const ALL_DATES = new RegExp(DATE.source, 'gi');
+/** A year such as 2026 is not an amount, even next to a date. */
+const YEAR = /^(?:19|20)\d{2}$/;
+
+/** v4: a plain number such as 350 next to a date. The date's own digits and years do not count. */
+function plainNumberBesideDate(message: string): boolean {
+  const rest = message.replace(ALL_DATES, ' ');
+  return (rest.match(/\b\d{2,}\b/g) ?? []).some((number) => !YEAR.test(number));
+}
 /** Two or more consecutive upper-case tokens, the way statement lines are written. */
 const STATEMENT_STYLE = /\b[A-Z][A-Z0-9&*.'/-]{2,}(?:\s+[A-Z0-9&*.'/#-]{2,})+/;
 
@@ -94,9 +107,12 @@ export function deterministicGuard(message: string, knownMerchants: Set<string>,
   const flat = ` ${message.toUpperCase().replace(/[^A-Z0-9&]+/g, ' ').trim()} `;
   const namedMerchant = words.find((word) => knownMerchants.has(word)) ?? knownPhrases.find((phrase) => flat.includes(` ${phrase} `));
   const knownMerchant = namedMerchant !== undefined;
-  const amount =
-    CURRENCY_AMOUNT.test(message) || DECIMAL_AMOUNT.test(message) || (knownMerchant && BARE_NUMBER.test(message));
   const date = DATE.test(message);
+  const amount =
+    CURRENCY_AMOUNT.test(message) ||
+    DECIMAL_AMOUNT.test(message) ||
+    (knownMerchant && BARE_NUMBER.test(message)) ||
+    (date && plainNumberBesideDate(message));
   const statementStyle = STATEMENT_STYLE.test(message);
   const linesWithAmounts = message
     .split(/\r?\n/)

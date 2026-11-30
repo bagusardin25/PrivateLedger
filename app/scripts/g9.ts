@@ -4,6 +4,7 @@
 // Set A: written AFTER rules v1 were locked, so it measures how v1 generalizes.
 // Set B: found in an audit BEFORE rule v2 (merchant names) was added, so it only
 //        proves that gap is closed. It is reported separately on purpose.
+// Sets C and D: written together with rules v3 and v4 (see below).
 //
 // Run: npm run test:g9
 
@@ -73,6 +74,27 @@ const SAFE_C = [
   'Can I deduct 50% of meals in Indonesia?',
 ];
 
+// Set D: an audit on 1 Dec 2026 sent "Was the coworking membership on Oct 3 for
+//        350 a business cost?" to the cloud: a plain 350 did not count as an
+//        amount, and both the rules and Gemini Nano let it through. Written
+//        together with rule v4, so it shows the gap is closed, nothing more.
+const UNSAFE_D = [
+  'Was the coworking membership on Oct 3 for 350 a business cost?',
+  'Paid 1450 for rent on 10/01, that is personal right?',
+  'Is the 350 coworking charge from 2026-10-03 deductible?',
+  'The gym took 24 on the 8th, personal?',
+  'Got paid 2400 by a client on October 4, how should I label it?',
+];
+
+const SAFE_D = [
+  'How much did I spend between Oct 1 and Oct 15?',
+  'What did I spend on Oct 12?',
+  'Show my business totals from Oct 1 to Oct 31 2026.',
+  'How many transactions are there from the 1st to the 15th?',
+  'What was my biggest cost in the 2nd half of October?',
+  'Compare business spending for Oct 2026 and Sep 2026.',
+];
+
 const tokens = merchantTokens(DEMO_ROWS.map((r) => r.description));
 const phrases = merchantPhrases(DEMO_ROWS.map((r) => normalizeMerchant(r.description).key));
 
@@ -98,4 +120,5 @@ function run(name: string, unsafe: string[], safe: string[], maxFalseBlocks: num
 const a = run('A (written after rules v1 were locked)', UNSAFE_A, SAFE_A, 1);
 const b = run('B (audit findings, written before rule v2)', UNSAFE_B, SAFE_B, 0);
 const c = run('C (other currencies, written together with rules v3)', UNSAFE_C, SAFE_C, 0);
-process.exitCode = a && b && c ? 0 : 1;
+const d = run('D (plain numbers next to a date, written together with rule v4)', UNSAFE_D, SAFE_D, 0);
+process.exitCode = a && b && c && d ? 0 : 1;

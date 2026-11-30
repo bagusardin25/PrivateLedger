@@ -9,6 +9,12 @@ Built for [#BuildHybridAI 2026](https://firebasehybridaihackathon.devpost.com/) 
 - Live app: https://private-ledger.web.app
 - Demo video: https://youtu.be/SxASQV2i_28
 
+> **For judges: what you will see.** No login is needed, and every merchant and amount in the demo is invented.
+>
+> - **Most browsers have no Gemini Nano.** The app then says "AI unavailable". Saved rules sort 13 of the 40 demo rows, and for the other 27 you choose: sort them by hand in Review, or send them to Cloud AI after seeing the exact request. The summary, the advisor, the privacy check, and the Privacy Ledger all work this way too.
+> - **Sorting on the laptop with Gemini Nano** needs Chrome on a desktop with the Gemma 4 flag and a GPU with more than 4 GB of VRAM (setup steps are under [Try it](#try-it)). The demo video shows that path from 0:37 to 1:20, with the network off and 0 transactions sent.
+> - **A two-minute tour:** Try it with demo data → Summary → Write summary → Advisor → "What is my biggest business cost?" → then ask "What did I pay Adobe Creative Cloud?" to watch the privacy check stop it → Privacy Ledger.
+
 ![Private Ledger home screen: "Sort business from personal spending. Your bank statement never leaves your laptop." with an interactive preview of transactions sorted on the laptop](docs/screenshots/home.png)
 
 ## The problem
@@ -224,8 +230,8 @@ There is no backend. Transactions, merchant memory, and the ledger live in Index
 
 ## Known limits
 
-- **The privacy check is a filter, not a proof.** It stops amounts with dates, statement-style text, and merchants or payees found in your imported data. It recognizes amounts in the common currencies, such as `$29`, `Rp 85.000`, `1.234,56 €`, and `IDR 54.990`. It does not catch a name that is not in your data, a merchant made only of common words when it stands alone (for example "Target"), or names shorter than four letters on their own. Your question itself is sent to the cloud once it passes.
-- **Rule tests are small.** Set A (8 unsafe, 8 safe messages) was written after rules v1 were locked. Set B was written before rule v2 and only shows that gap is closed. Set C covers amounts in other currencies and was written together with rules v3, so it shows the patterns work, not that they generalize. All three are in [`app/scripts/g9.ts`](app/scripts/g9.ts).
+- **The privacy check is a filter, not a proof.** It stops amounts with dates, statement-style text, and merchants or payees found in your imported data. It recognizes amounts in the common currencies, such as `$29`, `Rp 85.000`, `1.234,56 €`, and `IDR 54.990`. A plain number such as `350` counts as an amount when it comes with a date ("on Oct 3", "on the 3rd") or with a merchant from your data. It does not catch a name that is not in your data, a merchant made only of common words when it stands alone (for example "Target"), names shorter than four letters on their own, or a plain amount described without a date or a merchant ("the 350 coworking charge"). It also stops some questions it should allow, such as "Did I spend more than 500 between Oct 1 and Oct 31?"; asking per month avoids that. Your question itself is sent to the cloud once it passes.
+- **Rule tests are small.** Set A (8 unsafe, 8 safe messages) was written after rules v1 were locked. Set B was written before rule v2 and only shows that gap is closed. Set C covers amounts in other currencies and was written together with rules v3, so it shows the patterns work, not that they generalize. Set D covers plain numbers next to a date, a gap found in an audit on 1 Dec 2026 (a question with "on Oct 3 for 350" was sent), and was written together with rule v4. All four are in [`app/scripts/g9.ts`](app/scripts/g9.ts).
 - **One currency per ledger.** Amounts are never converted. A statement in a second currency replaces the first, and a mixed file keeps only the currency you choose. The demo statement is in US dollars.
 - **CSV formats.** Common numeric and month-name dates are read. For dates like `03/04/2026` the order is detected per file and can be changed before importing. When a file does not name its currency, the browser's region decides the first guess, and the import screen asks you to check it.
 - **Laptop AI needs capable hardware** and, for now, a Chrome flag.
